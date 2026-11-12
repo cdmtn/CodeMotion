@@ -1,4 +1,4 @@
-import { openTab, activateTab, closeTab, previewTabPath, promotePreview } from "../tabHandler.js";
+import { openTab, activateTab, closeTab, previewTabPath, promotePreview, isUnreadableFile } from "../tabHandler.js";
 import { applyExplorerDiagnostics } from "../explorerDiagnostics.js";
 
 export function bindFileEl(fileEl, { scopeEl, tabsByPath, recentlyClosed, pathContext, settings }) {
@@ -7,9 +7,15 @@ export function bindFileEl(fileEl, { scopeEl, tabsByPath, recentlyClosed, pathCo
     async function openFile(filePath, asPreview) {
         const name = fileEl.getAttribute("data-name") || filePath.split(/[\\/]/).pop();
         const extension = (fileEl.getAttribute("data-extension") || "").toLowerCase();
-        const cached = recentlyClosed.get(filePath);
         const isBinaryImage = ["png", "jpg", "jpeg", "gif", "webp", "ico", "bmp"].includes(extension);
-        const content = cached ? cached.content : (isBinaryImage ? "" : await window.electron.readFileContent(filePath));
+        let content = "";
+        if (!isBinaryImage && !isUnreadableFile(extension)) {
+            try {
+                content = await window.electron.readFileContent(filePath);
+            } catch (_) {
+                content = recentlyClosed.get(filePath)?.content ?? "";
+            }
+        }
 
         if (previewTabPath && previewTabPath !== filePath) {
             closeTab(previewTabPath);

@@ -109,6 +109,13 @@ contextBridge.exposeInMainWorld('electron', {
         ipcRenderer.on("explorer-fs-change", listener)
         return () => ipcRenderer.removeListener("explorer-fs-change", listener)
     },
+    watchFile: (filePath: string) => ipcRenderer.send("watch-file", filePath),
+    unwatchFile: (filePath: string) => ipcRenderer.send("unwatch-file", filePath),
+    onOpenFileChange: (callback: any) => {
+        const listener = (_event: any, data: any) => callback(data)
+        ipcRenderer.on("open-file-change", listener)
+        return () => ipcRenderer.removeListener("open-file-change", listener)
+    },
 
     githubOAuthStart: () => ipcRenderer.invoke("github-oauth-start"),
     githubOAuthPoll: (deviceCode: string) => ipcRenderer.invoke("github-oauth-poll", deviceCode),

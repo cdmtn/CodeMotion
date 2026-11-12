@@ -4,7 +4,7 @@ import { copyText, normalizePath } from "../../lib.js";
 import { closeTab, updateTabPath } from "../tabHandler.js";
 import { renderNodes } from "../render.js";
 import { bindFileClicks } from "./bindFileClicksHandler.js";
-import { getContextMenuPosition } from "../../handlers/contextMenuPosition.js";
+import { placeContextMenu } from "../../handlers/contextMenuPosition.js";
 
 let menuEl = null;
 
@@ -118,25 +118,15 @@ function showMenu(event, items) {
     }
 
     const wasHidden = menu.classList.contains("hidden");
+    if (wasHidden) menu.classList.add("closing");
     menu.classList.remove("hidden");
+
+    placeContextMenu(menu, event.clientX, event.clientY);
+
     if (wasHidden) {
-        menu.classList.add("closing");
         void menu.offsetWidth;
         menu.classList.remove("closing");
     }
-
-    const position = getContextMenuPosition({
-        clientX: event.clientX,
-        clientY: event.clientY,
-        menuWidth: menu.offsetWidth,
-        menuHeight: menu.offsetHeight,
-        viewportWidth: window.innerWidth,
-        viewportHeight: window.innerHeight,
-        zoom: getComputedStyle(document.body).zoom,
-    });
-
-    menu.style.left = `${position.left}px`;
-    menu.style.top = `${position.top}px`;
 }
 
 async function refreshFolder(dirElement, context) {

@@ -42,6 +42,13 @@
     display: flex;
     flex-direction: column;
     gap: 5px;
+    box-sizing: border-box;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+
+    > * {
+        flex-shrink: 0;
+    }
 
     &.hidden {
         display: none;

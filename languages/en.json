@@ -176,6 +176,10 @@
     "editor": {
         "nocontext": "Context unavailable",
         "nocontextFor": "Context unavailable for %{name}",
+        "unreadable": {
+            "title": "Unable to open the file",
+            "description": "The file you tried to open is not readable"
+        },
         "footer": {
             "tabSize": "Tab size:",
             "symbols": "Symb.",

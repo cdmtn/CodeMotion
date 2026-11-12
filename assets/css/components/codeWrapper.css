@@ -50,36 +50,6 @@
             gap: 10px;
             padding: 10px;
             padding-top: 50px;
-
-            .image-preview {
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-                justify-content: center;
-                position: absolute;
-                width: 100%;
-                height: 100%;
-                overflow: hidden;
-                user-select: none;
-            }
-
-            .image-preview-stage {
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                width: 100%;
-                height: 100%;
-                overflow: hidden;
-            }
-
-            .image-preview img {
-                max-width: 80%;
-                max-height: 80%;
-                object-fit: contain;
-                transition: transform 0.05s ease-out;
-                user-select: none;
-                cursor: default;
-            }
         }
 
         &.console {
@@ -347,6 +317,62 @@ body.bottom-window-resizing {
 
         &:not(.active-pane):not(#main-code) {
             visibility: hidden;
+        }
+    }
+
+    .code-image-view {
+        position: absolute;
+        inset: 0;
+        z-index: 20;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        box-sizing: border-box;
+        overflow: hidden;
+        background: var(--code-background);
+        user-select: none;
+
+        img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            transition: transform .08s ease-out;
+            -webkit-user-drag: none;
+        }
+    }
+
+    .code-unreadable {
+        position: absolute;
+        inset: 0;
+        z-index: 20;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 20px;
+        text-align: center;
+        background: var(--code-background);
+        color: var(--text-color);
+        user-select: none;
+
+        span[class^="material-symbols"] {
+            font-size: 48px;
+            opacity: .45;
+            margin-bottom: 6px;
+        }
+
+        h2 {
+            margin: 0;
+            font-size: 18px;
+            font-weight: var(--bold-font-weight);
+        }
+
+        p {
+            margin: 0;
+            font-size: 13px;
+            opacity: .55;
         }
     }
 }

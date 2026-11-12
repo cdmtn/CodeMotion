@@ -198,6 +198,15 @@
     display: flex;
     align-items: center;
     gap: 12px;
+
+    > * {
+        transition: opacity .2s ease;
+    }
+}
+
+.code-footer.tools-disabled .code-footer__section > * {
+    opacity: .35;
+    pointer-events: none;
 }
 
 .code-footer .code-footer__section-btn {

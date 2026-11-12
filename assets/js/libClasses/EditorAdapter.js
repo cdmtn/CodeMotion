@@ -267,6 +267,27 @@ export class _EditorAdapter {
         })
     }
 
+    applyExternalValue(value) {
+        const current = this.instance.state.doc.toString()
+        if (current === value) return false
+
+        let start = 0
+        const max = Math.min(current.length, value.length)
+        while (start < max && current.charCodeAt(start) === value.charCodeAt(start)) start++
+
+        let endCurrent = current.length
+        let endValue = value.length
+        while (endCurrent > start && endValue > start && current.charCodeAt(endCurrent - 1) === value.charCodeAt(endValue - 1)) {
+            endCurrent--
+            endValue--
+        }
+
+        this.instance.dispatch({
+            changes: { from: start, to: endCurrent, insert: value.slice(start, endValue) }
+        })
+        return true
+    }
+
     setValueNoHistory(value) {
         if (typeof this._setValueNoHistory === "function") {
             this._setValueNoHistory(value)

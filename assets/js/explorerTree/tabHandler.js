@@ -208,7 +208,7 @@ export function getRecContent(rec) {
 }
 
 function hibernateRec(rec) {
-    if (!rec || rec.hibernated || rec.isImage || !rec.editor) return;
+    if (!rec || rec.hibernated || isNonText(rec) || !rec.editor) return;
     if (rec.tabEl.classList.contains("not-saved")) return;
 
     rec.hibernated = {
@@ -249,7 +249,7 @@ function touchLive(path) {
         if (p === path) { idx++; continue; }
 
         const rec = tabsByPath.get(p);
-        if (!rec || rec.isImage || rec.tabEl.classList.contains("not-saved")) { idx++; continue; }
+        if (!rec || isNonText(rec) || rec.tabEl.classList.contains("not-saved")) { idx++; continue; }
 
         hibernateRec(rec);
         liveOrder.splice(idx, 1);
@@ -267,7 +267,7 @@ function scheduleAutosave(tabEl) {
     const path = tabEl.getAttribute("data-path");
     const rec = tabsByPath.get(path);
 
-    if (!rec || rec.isImage || rec.new || rec._suspend || rec.hibernated) return;
+    if (!rec || isNonText(rec) || rec.new || rec._suspend || rec.hibernated) return;
 
     console.log(autoSaveValue)
 
@@ -298,7 +298,7 @@ function cancelAutosave(path) {
 
 async function runAutosave(path) {
     const rec = tabsByPath.get(path);
-    if (!rec || rec.hibernated || rec.isImage || rec.new) return;
+    if (!rec || rec.hibernated || isNonText(rec) || rec.new) return;
 
     if (rec._saving) { scheduleAutosave(rec.tabEl); return; }
 
@@ -316,6 +316,89 @@ async function runAutosave(path) {
         rec.tabEl.classList.remove('not-saved');
     }
 }
+
+const UNREADABLE_EXTENSIONS = new Set([
+    "exe", "dll", "msi", "sys", "scr", "so", "dylib", "o", "obj", "a", "lib", "bin", "dat",
+    "class", "jar", "pyc", "pyd", "wasm", "node", "pdb", "apk", "ipa", "deb", "rpm", "dmg", "iso", "img",
+    "zip", "7z", "rar", "gz", "tgz", "tar", "xz", "bz2", "zst",
+    "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods",
+    "mp3", "wav", "ogg", "flac", "aac", "m4a", "mp4", "mkv", "avi", "mov", "webm", "wmv",
+    "ttf", "otf", "woff", "woff2", "eot", "psd", "tif", "tiff", "heic",
+    "db", "sqlite", "sqlite3"
+]);
+
+export function isUnreadableFile(extension, content) {
+    if (UNREADABLE_EXTENSIONS.has((extension || "").toLowerCase())) return true;
+    return typeof content === "string" && content.slice(0, 8192).includes("\u0000");
+}
+
+const isNonText = (rec) => !!rec && (rec.isImage || rec.isUnreadable);
+
+function renderUnreadable(pane) {
+    const gls = GLS.initLocal();
+    const el = document.createElement("div");
+    el.className = "code-unreadable";
+    el.innerHTML = `
+        <span class="material-symbols-rounded">data_object</span>
+        <h2 gls="editor.unreadable.title">${escapeHtml(gls.get("editor.unreadable.title"))}</h2>
+        <p gls="editor.unreadable.description">${escapeHtml(gls.get("editor.unreadable.description"))}</p>
+    `;
+    pane.appendChild(el);
+}
+
+const normalizeEol = (text) => text.replace(/\r\n?/g, "\n");
+const pathKey = (p) => (p || "").replace(/\\/g, "/").toLowerCase();
+
+function findRecByPath(changedPath) {
+    if (tabsByPath.has(changedPath)) return [changedPath, tabsByPath.get(changedPath)];
+    const key = pathKey(changedPath);
+    for (const [p, rec] of tabsByPath) {
+        if (pathKey(p) === key) return [p, rec];
+    }
+    return [null, null];
+}
+
+function applyDiskContent(path, rec, diskContent) {
+    if (!rec || isNonText(rec) || rec.new || typeof diskContent !== "string") return;
+
+    const disk = normalizeEol(diskContent);
+    if (normalizeEol(getRecContent(rec)) === disk) {
+        rec._externalNotified = null;
+        return;
+    }
+
+    if (rec.tabEl.classList.contains("not-saved")) {
+        if (rec._externalNotified === disk) return;
+        rec._externalNotified = disk;
+        createNotify({
+            icon: "sync_problem",
+            title: "File changed on disk",
+            content: `${rec.fileName} was modified outside the editor. Your unsaved changes were kept.`
+        });
+        return;
+    }
+
+    rec._externalNotified = null;
+
+    if (rec.hibernated) {
+        rec.hibernated.content = disk;
+        return;
+    }
+
+    rec._suspend = true;
+    try {
+        rec.editor.applyExternalValue(disk);
+    } finally {
+        rec._suspend = false;
+    }
+
+    if (typeof rec.recomputeContext === "function") rec.recomputeContext();
+}
+
+window.electron?.onOpenFileChange?.(({ path: changedPath, content }) => {
+    const [path, rec] = findRecByPath(changedPath);
+    if (rec) applyDiskContent(path, rec, content);
+});
 
 function dropLive(path) {
     const i = liveOrder.indexOf(path);
@@ -356,6 +439,9 @@ export function updateTabPath(oldPath, newPath, newName) {
     tabsByPath.delete(oldPath);
     tabsByPath.set(newPath, rec);
     rec.tabEl.setAttribute("data-path", newPath);
+
+    window.electron.unwatchFile?.(oldPath);
+    if (!isNonText(rec)) window.electron.watchFile?.(newPath);
 
     const nameEl = rec.tabEl.querySelector(".file-name");
     if (nameEl && newName) {
@@ -791,8 +877,10 @@ function initExtensionEditorAPIEvents({ editor }) {
 export async function openTab(path, content, extension, name, pathContext, isNew = false, settings = {}, isPreview = false) {
     let language = Languages.get(extension)
     const isImage = language.name == "Image" || extension == "svg"
+    const isUnreadable = !isImage && !isNew && isUnreadableFile(extension, content)
+    const isText = !isImage && !isUnreadable
 
-    closeAllWindows(isImage ? "imagePreview" : null)
+    closeAllWindows()
     setAppTitle(name)
 
     currentContent = content
@@ -811,11 +899,20 @@ export async function openTab(path, content, extension, name, pathContext, isNew
     const codeMirrorView = window.CodeMirror.create(
         document.getElementById(id),
         {
-            value: isImage ? "" : content
+            value: isText ? content : ""
         }
     )
 
     const editor = new EditorAdapter(codeMirrorView);
+
+    if (isUnreadable) {
+        editor.readOnly(true)
+        renderUnreadable(pane)
+    }
+    else if (isImage) {
+        editor.readOnly(true)
+        renderImageView(pane, path)
+    }
 
     const scrollDOM = editor.instance.scrollDOM
     scrollDOM.addEventListener("scroll", () => {
@@ -825,40 +922,27 @@ export async function openTab(path, content, extension, name, pathContext, isNew
     const ErrorsHistoryWindow = new BottomWindow("errorsHistory", { title: "Errors history" })
     clearRuntimeErrors()
 
-    const imagePreviewWindow = new BottomWindow("imagePreview", { title: "Preview" })
-    imagePreviewWindow.removeClose()
-
-    if (isImage) {
-        renderImagePreview(imagePreviewWindow, path)
-    }
-    else {
-        enableSave()
-        imagePreviewWindow.fullscreen(false)
-        imagePreviewWindow.hide()
-    }
+    if (isText) enableSave()
+    else disableSave()
 
     initCodeContextMenu(path, pathContext, editor)
     codeContextMenuPerTab.set(path, true)
 
-    if (!isImage) initHoverTooltip({ editor, path })
+    if (isText) initHoverTooltip({ editor, path })
 
     initializeGlobalButtons(settings)
     initializeChangeTabSizeButton(settings)
     updateVisibleOnElements(extension, language)
 
-    // chached value set
-    if (cached) {
-        if (!isImage) editor.setValue(cached.content ?? "", -1);
-        editor.resetUndoManager();
+    if (isText) editor.setValue(content ?? "", -1);
+    editor.resetUndoManager();
+    setErrors(editor.getAnnotations())
 
-        setErrors(editor.getAnnotations())
-        if (cached.cursor) editor.moveCursorTo(cached.cursor.row, cached.cursor.column);
+    if (cached && isText && normalizeEol(cached.content ?? "") === normalizeEol(content ?? "")) {
+        if (cached.cursor) {
+            try { editor.moveCursorTo(cached.cursor.row, cached.cursor.column); } catch (_) { }
+        }
         if (typeof cached.scrollTop === "number") editor.setScrollTop(cached.scrollTop);
-    } else {
-        if (!isImage) editor.setValue(content ?? "", -1);
-        editor.resetUndoManager();
-
-        setErrors(editor.getAnnotations())
     }
 
     editor.setLanguage(fileNameInfo == false ? extension : fileNameInfo.mode);
@@ -1070,6 +1154,7 @@ export async function openTab(path, content, extension, name, pathContext, isNew
         ErrorsHistoryWindow: ErrorsHistoryWindow,
         language: language,
         isImage: isImage,
+        isUnreadable: isUnreadable,
         new: isNew,
         isPreview: isPreview,
         fileName: name,
@@ -1086,6 +1171,8 @@ export async function openTab(path, content, extension, name, pathContext, isNew
     });
 
     recentlyClosed.delete(path);
+
+    if (!isNew && isText) window.electron.watchFile?.(path);
 
     addToHistory(
         {
@@ -1243,6 +1330,7 @@ export function closeTab(path) {
 
     dropLive(path);
     cancelAutosave(path);
+    window.electron.unwatchFile?.(path);
 
     const state = {
         content: getRecContent(rec),
@@ -1270,11 +1358,8 @@ export function closeTab(path) {
 
     const stillHas = !!tabsBar.querySelector(".code-tab");
     if (!stillHas) {
-        const imagePreviewWindow = BottomWindow.get("imagePreview");
-        if (imagePreviewWindow) {
-            imagePreviewWindow.fullscreen(false);
-            imagePreviewWindow.hide();
-        }
+        setFooterToolsDisabled(false);
+        enableSave();
         startScreen?.classList.remove("hidden");
         toggleCodeFooter(false)
         tabsBar.classList.add("hidden");
@@ -1328,22 +1413,41 @@ export async function reopenLastClosed() {
     const extension = (path.split(".").pop() || "").toLowerCase();
     const name = path.split(/[\\/]/).pop();
 
-    openTab(path, state.content, extension, name, path, false, settings);
+    let content = state.content;
+    if (!isUnreadableFile(extension)) {
+        try {
+            const disk = await window.electron.readFileContent(path);
+            if (typeof disk === "string") content = disk;
+        } catch (_) { }
+    }
+
+    openTab(path, content, extension, name, path, false, settings);
 }
 
-function renderImagePreview(imagePreviewWindow, realPath) {
-    disableSave();
-    const escapedPath = escapeHtml(realPath);
-    imagePreviewWindow.set(`
-        <div class="image-preview">
-            <div class="image-preview-stage">
-                <img src="${escapedPath}" alt="preview">
-            </div>
-        </div>
-    `);
-    imagePreviewWindow.fullscreen();
-    imagePreviewWindow.show();
-    bindImageZoomHandlers(imagePreviewWindow.winContent);
+function toFileUrl(filePath) {
+    const normalized = filePath.replace(/\\/g, "/");
+    if (/^[a-z][a-z0-9+.-]+:\/\//i.test(normalized)) return normalized;
+
+    const encoded = normalized
+        .split("/")
+        .map((segment, i) => (i === 0 && /^[a-z]:$/i.test(segment)) ? segment : encodeURIComponent(segment))
+        .join("/");
+
+    return encoded.startsWith("/") ? `file://${encoded}` : `file:///${encoded}`;
+}
+
+function renderImageView(pane, realPath) {
+    const view = document.createElement("div");
+    view.className = "code-image-view";
+    view.innerHTML = `<img src="${escapeHtml(toFileUrl(realPath))}" alt="${escapeHtml(realPath.split(/[\\/]/).pop())}" decoding="async" draggable="false">`;
+    pane.appendChild(view);
+    bindImageZoomHandlers();
+}
+
+const footerEl = document.querySelector(".code-footer");
+
+function setFooterToolsDisabled(disabled) {
+    footerEl?.classList.toggle("tools-disabled", disabled);
 }
 
 export function activateTab(tabEl) {
@@ -1370,7 +1474,7 @@ export function activateTab(tabEl) {
     const editor = rec.editor;
     if (!editor) return;
 
-    if (!rec.isImage) {
+    if (!isNonText(rec)) {
         restoreRec(rec);
         touchLive(realPath);
     }
@@ -1394,14 +1498,9 @@ export function activateTab(tabEl) {
         updateVisibleOnElements(ext, rec.language);
     }
 
-    const imagePreviewWindow = BottomWindow.get("imagePreview") || new BottomWindow("imagePreview", { title: "Preview" });
-    if (rec.isImage) {
-        renderImagePreview(imagePreviewWindow, realPath);
-    } else {
-        enableSave();
-        imagePreviewWindow.fullscreen(false);
-        imagePreviewWindow.hide();
-    }
+    if (isNonText(rec)) disableSave();
+    else enableSave();
+    setFooterToolsDisabled(isNonText(rec));
 }
 
 function bindEditorBtns(editor, properties = {}) {

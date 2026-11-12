@@ -1,5 +1,5 @@
 import { idify } from "../lib.js"
-import { getContextMenuPosition } from "./contextMenuPosition.js"
+import { placeContextMenu } from "./contextMenuPosition.js"
 
 export class ContextMenu {
     constructor(id, elements = {}) {
@@ -82,22 +82,15 @@ export class ContextMenu {
     }
 
     _show(x, y) {
-        const menuW = this.context.offsetWidth || 250;
-        const menuH = this.context.offsetHeight || 300;
-        const position = getContextMenuPosition({
-            clientX: x,
-            clientY: y,
-            menuWidth: menuW,
-            menuHeight: menuH,
-            viewportWidth: window.innerWidth,
-            viewportHeight: window.innerHeight,
-            zoom: getComputedStyle(document.body).zoom,
-        });
-        this.context.style.left = position.left + "px";
-        this.context.style.top = position.top + "px";
-        if (this.context.classList.contains("hidden")) {
+        const wasHidden = this.context.classList.contains("hidden");
+        if (wasHidden) {
             this.context.classList.add("closing");
             this.context.classList.remove("hidden");
+        }
+
+        placeContextMenu(this.context, x, y);
+
+        if (wasHidden) {
             void this.context.offsetWidth;
             this.context.classList.remove("closing");
         }

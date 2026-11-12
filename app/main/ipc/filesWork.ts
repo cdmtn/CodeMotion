@@ -7,6 +7,7 @@ import { readDirTree, saveFile } from "../helpers/os"
 import { readFileContent } from "../helpers/requests"
 import { SaveContentPayload } from "../payloads"
 import { APP_PATH } from "../helpers/paths"
+import { rememberWrite } from "./fileWatcher"
 
 function isProtectedPath(resolvedPath: string): boolean {
     const normalized = path.resolve(resolvedPath)
@@ -82,7 +83,9 @@ ipcMain.handle("rename-path", async (_: IpcMainInvokeEvent, oldPath: string, new
     }
 })
 ipcMain.handle('save-file', async (_: IpcMainInvokeEvent, fullPath: string, content: string) => {
-    return await saveFile(fullPath, content);
+    const result = await saveFile(fullPath, content);
+    if (result.success) rememberWrite(fullPath, content);
+    return result;
 });
 ipcMain.handle('readFileContent', async (_: IpcMainInvokeEvent, filePath: string, encoding = 'utf8') => {
     return readFileContent(filePath, encoding);

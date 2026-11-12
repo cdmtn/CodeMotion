@@ -1,34 +1,40 @@
-export function bindImageZoomHandlers(container) {
-    const previewEl = container.querySelector(".image-preview");
-    if (!previewEl) return;
+const scales = new WeakMap();
+let bound = false;
 
-    const img = previewEl.querySelector("img");
+function activeImage() {
+    return document.querySelector(".code-inner__wrapper .code.active-pane .code-image-view img");
+}
+
+function isTypingTarget(target) {
+    return !!target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+}
+
+function onKeyDown(e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+    const img = activeImage();
     if (!img) return;
+    if (isTypingTarget(e.target) && !img.closest(".code").contains(e.target)) return;
 
-    let scale = 1;
+    let scale = scales.get(img) ?? 1;
 
-    function updateScale() {
-        img.style.transform = `scale(${scale})`;
+    if (e.key === "+" || e.key === "=") {
+        scale = Math.min(scale * 1.25, 10);
+    } else if (e.key === "-" || e.key === "_") {
+        scale = Math.max(scale * 0.8, 0.1);
+    } else if (e.key === "0") {
+        scale = 1;
+    } else {
+        return;
     }
 
-    const handleKeyDown = (e) => {
-        const isPreviewActive = document.querySelector(".bottom-window__container.full")?.contains(previewEl) && !previewEl.closest(".bottom-window.hidden");
-        if (isPreviewActive) {
-            if (e.key === "+" || e.key === "=") {
-                e.preventDefault();
-                scale = Math.min(scale * 1.25, 10);
-                updateScale();
-            } else if (e.key === "-" || e.key === "_") {
-                e.preventDefault();
-                scale = Math.max(scale * 0.8, 0.1);
-                updateScale();
-            } else if (e.key === "0") {
-                e.preventDefault();
-                scale = 1;
-                updateScale();
-            }
-        }
-    };
+    e.preventDefault();
+    scales.set(img, scale);
+    img.style.transform = `scale(${scale})`;
+}
 
-    window.addEventListener("keydown", handleKeyDown);
+export function bindImageZoomHandlers() {
+    if (bound) return;
+    bound = true;
+    window.addEventListener("keydown", onKeyDown);
 }
