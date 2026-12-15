@@ -1,5 +1,5 @@
 <div align="center">
-    <imgw idth="100%" height="100%" alt="cdmtn-2027-banner" src="https://github.com/user-attachments/assets/566b91b9-20ea-404b-9b20-b553d309dc44" />
+    <img width="100%" height="100%" alt="cdmtn-2027-banner" src="https://github.com/user-attachments/assets/a409b0d1-f255-4a91-915e-623a45462ab4" />
 </div>
 <h1 align="center">CodeMotion IDE<br>
 (Early-Development Alpha)</h1>
