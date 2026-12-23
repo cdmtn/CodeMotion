@@ -1,8 +1,8 @@
 <div align="center">
-    <img width="100%" height="100%" alt="github-codemotion-prev-rc" src="https://github.com/user-attachments/assets/eb11896a-4bdd-4f72-9181-e7d3e839b839" />
+    <img width="100%" height="100%" alt="cdmtn-2027-banner" src="https://github.com/user-attachments/assets/a409b0d1-f255-4a91-915e-623a45462ab4" />
 </div>
 <h1 align="center">CodeMotion IDE<br>
-(Early-Development Alpha)</h1>
+(Early-Development Beta)</h1>
 
 <p align="center">CodeMotion is a web-focused, advanced 
 open-source code editor (IDE) 
@@ -20,11 +20,18 @@ with native tools for web developers</p>
     <a href="https://codemotion.yurba.one/telegram">Telegram</a>
 </div>
 
-> [!IMPORTANT]
-> If you download a pre-compiled build (exe), Windows may flag it as a keylogger, and VirusTotal may flag it for random viruses—and that’s NORMAL; I honestly don’t know why this happens. The project is in alpha development. If you don’t trust the build, you can compile the project [yourself](https://github.com/cdmtn-dev/codemotion-ide/wiki/%5BFOR-BEGINNERS%5D-How-do-I-build-an-app%3F)
+<br>
 
 > [!IMPORTANT]
-> **macOS: "CodeMotion is damaged and can't be opened"** — this is NOT corruption. The build isn't signed with a paid Apple Developer certificate, so macOS Gatekeeper quarantines it. To fix, drag the app to `/Applications`, then run this once in Terminal:
+> - **Windows**
+> 
+> If you download a pre-compiled build (exe), Windows may flag it as a keylogger, and VirusTotal may flag it for random viruses—and that’s NORMAL; I honestly don’t know why this happens. The project is in alpha development. If you don’t trust the build, you can compile the project [yourself](https://github.com/cdmtn-dev/codemotion-ide/wiki/%5BFOR-BEGINNERS%5D-How-do-I-build-an-app%3F)
+>
+>---
+> 
+> - **macOS**
+> 
+> "CodeMotion is damaged and can't be opened" - This is NOT corruption. The build isn't signed with a paid Apple Developer certificate, so macOS Gatekeeper quarantines it. To fix, drag the app to `/Applications`, then run this once in Terminal:
 >
 > ```bash
 > xattr -cr /Applications/CodeMotion.app
